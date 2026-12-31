@@ -116,6 +116,23 @@ jobs:
           persist-credentials: false
       - name: Set up tree-sitter
         uses: tree-sitter/setup-action/cli@eeb902ac2f1be576edc296309872cf476a209b7f # v2
+      - name: Check staged C installation
+        run: |
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          make install DESTDIR="$stage" PREFIX=/usr
+          test -f "$stage/usr/include/tree_sitter/tree-sitter-rst.h"
+          test -f "$stage/usr/lib/pkgconfig/tree-sitter-rst.pc"
+          test -f "$stage/usr/lib/libtree-sitter-rst.a"
+          test -f "$stage/usr/lib/libtree-sitter-rst.so"
+          for query in queries/*.scm; do
+            [ -f "$query" ] || continue
+            cmp "$query" "$stage/usr/share/tree-sitter/queries/rst/${query##*/}"
+          done
+          make uninstall DESTDIR="$stage" PREFIX=/usr
+          test ! -e "$stage/usr/lib/libtree-sitter-rst.a"
+          test ! -L "$stage/usr/lib/libtree-sitter-rst.so"
+          test ! -e "$stage/usr/share/tree-sitter/queries/rst"
       - name: Run tests
         uses: tree-sitter/parser-test-action@v2
         with:
